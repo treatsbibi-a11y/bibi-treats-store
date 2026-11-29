@@ -37,8 +37,8 @@ export const metadata: Metadata = {
     canonical: '/',
   },
   icons: {
-    icon: '/icons/bibi-ultra-192-v4.png',
-    apple: '/icons/apple-touch-icon-v4.png',
+    icon: '/icons/bibi-ultra-192-v5.png',
+    apple: '/icons/apple-touch-icon-v5.png',
   },
 };
 

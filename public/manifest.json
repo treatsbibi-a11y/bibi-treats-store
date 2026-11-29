@@ -2,28 +2,28 @@
   "name": "Bibi's Treats",
   "short_name": "Bibi's Treats",
   "description": "Artisanal Confectionery & Pastries crafted with pure butter. Fresh daily delivery.",
-  "start_url": "/?pwa=v7",
-  "id": "/?pwa=v7",
+  "start_url": "/?pwa=v8",
+  "id": "/?pwa=v8",
   "display": "standalone",
-  "background_color": "#FAF7F2",
-  "theme_color": "#FAF7F2",
+  "background_color": "#FAF7EE",
+  "theme_color": "#FAF7EE",
   "orientation": "portrait-primary",
   "scope": "/",
   "icons": [
     {
-      "src": "/icons/bibi-ultra-192-v4.png",
+      "src": "/icons/bibi-ultra-192-v5.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icons/bibi-ultra-512-v4.png",
+      "src": "/icons/bibi-ultra-512-v5.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icons/maskable-icon-512-v4.png",
+      "src": "/icons/maskable-icon-512-v5.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

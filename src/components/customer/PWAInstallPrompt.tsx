@@ -180,11 +180,11 @@ export default function PWAInstallPrompt() {
               {/* Header */}
               <div className="flex items-start justify-between gap-3 mb-3">
                 <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-xl overflow-hidden border border-stone-200/80 shadow-sm shrink-0 bg-white p-0.5">
+                  <div className="w-12 h-12 rounded-xl overflow-hidden border border-stone-200/90 shadow-sm shrink-0 bg-[#FAF7EE]">
                     <img
-                      src="/icons/bibi-ultra-192-v4.png"
+                      src="/icons/bibi-ultra-192-v5.png"
                       alt="Bibi's Treats"
-                      className="w-full h-full object-cover rounded-lg"
+                      className="w-full h-full object-cover"
                     />
                   </div>
                   <div>
