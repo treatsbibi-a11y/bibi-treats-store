@@ -1,9 +1,12 @@
-// Bibi's Treats Minimal Service Worker for PWA compliance
-const CACHE_NAME = 'bibi-treats-cache-v2';
+// Bibi's Treats High-Performance Service Worker for Instant PWA Launch
+const CACHE_NAME = 'bibi-treats-cache-v5';
 const STATIC_ASSETS = [
   '/',
   '/manifest.json',
-  '/uploads/bibi-1795498989551-27zh7uk.png'
+  '/icons/bibi-ultra-192-v5.png',
+  '/icons/bibi-ultra-512-v5.png',
+  '/icons/maskable-icon-512-v5.png',
+  '/icons/apple-touch-icon-v5.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -27,11 +30,21 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  // Network first fallback to cache for static
   if (event.request.method === 'GET') {
+    // Stale-while-revalidate for super-fast instant launch
     event.respondWith(
-      fetch(event.request).catch(() => {
-        return caches.match(event.request);
+      caches.match(event.request).then((cachedResponse) => {
+        const fetchPromise = fetch(event.request).then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const responseClone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put(event.request, responseClone);
+            });
+          }
+          return networkResponse;
+        }).catch(() => cachedResponse);
+
+        return cachedResponse || fetchPromise;
       })
     );
   }
