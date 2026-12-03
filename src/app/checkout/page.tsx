@@ -26,6 +26,7 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import PaymentSlipSection from '@/components/customer/PaymentSlipSection';
 import { Turnstile } from '@marsidev/react-turnstile';
+import { trackBeginCheckout, trackPurchase } from '@/lib/analytics';
 
 function CheckoutContent() {
   const router = useRouter();
@@ -81,6 +82,23 @@ function CheckoutContent() {
       })
       .catch((err) => console.warn('Failed to load store settings:', err));
   }, []);
+
+  const beginCheckoutTrackedRef = useRef(false);
+  useEffect(() => {
+    if (!beginCheckoutTrackedRef.current && items.length > 0 && !orderParam) {
+      beginCheckoutTrackedRef.current = true;
+      trackBeginCheckout(
+        items.map((item) => ({
+          item_id: item.product.id,
+          item_name: item.product.name,
+          item_category: item.product.category,
+          price: item.product.price,
+          quantity: item.quantity,
+        })),
+        total
+      );
+    }
+  }, [items, total, orderParam]);
 
   useEffect(() => {
     if (isQrZoomOpen) {
@@ -237,6 +255,19 @@ function CheckoutContent() {
       if (!res.ok) {
         throw new Error(data.error || 'ไม่สามารถสร้างออเดอร์ได้ กรุณาลองใหม่อีกครั้ง');
       }
+
+      trackPurchase(
+        data.orderNumber,
+        items.map((item) => ({
+          item_id: item.product.id,
+          item_name: item.product.name,
+          item_category: item.product.category,
+          price: item.product.price,
+          quantity: item.quantity,
+        })),
+        total,
+        shippingFee
+      );
 
       clearCart();
 

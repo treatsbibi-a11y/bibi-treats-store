@@ -121,8 +121,16 @@ export default function Footer() {
         </div>
 
         {/* Centered Copyright Notice at Bottom (Desktop & Mobile) */}
-        <div className="mt-10 sm:mt-12 lg:mt-14 pt-6 sm:pt-8 border-t border-slate-800/80 text-center text-slate-500 text-xs">
-          Copyright © 2026 Bibi&apos;s Treats. All rights reserved.
+        <div className="mt-10 sm:mt-12 lg:mt-14 pt-6 sm:pt-8 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4 text-center text-slate-500 text-xs">
+          <span>Copyright © 2026 Bibi&apos;s Treats. All rights reserved.</span>
+          <span className="hidden sm:inline text-slate-700">·</span>
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new Event('bibi-open-cookie-settings'))}
+            className="text-slate-400 hover:text-white underline underline-offset-4 transition-colors"
+          >
+            ตั้งค่าคุกกี้
+          </button>
         </div>
       </div>
     </footer>

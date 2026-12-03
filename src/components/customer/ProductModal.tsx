@@ -14,6 +14,7 @@ import {
 import { ProductWithImages } from '@/types';
 import { formatPrice } from '@/lib/order-utils';
 import { useCart } from '@/context/CartContext';
+import { trackViewItem } from '@/lib/analytics';
 
 interface ProductModalProps {
   product: ProductWithImages | null;
@@ -34,6 +35,14 @@ export default function ProductModal({ product, onClose }: ProductModalProps) {
     setSelectedImageIndex(0);
     setQuantity(1);
     setIsAdded(false);
+    if (product) {
+      trackViewItem({
+        id: product.id,
+        name: product.name,
+        category: product.category,
+        price: product.price,
+      });
+    }
   }, [product?.id]);
 
   useEffect(() => {

@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { CartItem, ProductWithImages } from '@/types';
+import { trackAddToCart, trackRemoveFromCart } from '@/lib/analytics';
 
 interface CartContextType {
   items: CartItem[];
@@ -87,6 +88,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     if (openDrawer) {
       setIsDrawerOpen(true);
     }
+    trackAddToCart(
+      { id: product.id, name: product.name, category: product.category, price: product.price },
+      qty
+    );
     return true;
   };
 
@@ -108,6 +113,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   };
 
   const removeFromCart = (productId: string) => {
+    const existing = items.find((item) => item.product.id === productId);
+    if (existing) {
+      trackRemoveFromCart(
+        {
+          id: existing.product.id,
+          name: existing.product.name,
+          category: existing.product.category,
+          price: existing.product.price,
+        },
+        existing.quantity
+      );
+    }
     setItems((prev) => prev.filter((item) => item.product.id !== productId));
   };
 

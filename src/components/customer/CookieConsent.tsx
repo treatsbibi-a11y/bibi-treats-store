@@ -38,23 +38,46 @@ export default function CookieConsent() {
     try {
       const stored = localStorage.getItem(COOKIE_STORAGE_KEY);
       if (!stored) {
-        // Show banner after welcome screen transition completes (3.2 seconds)
-        const timer = setTimeout(() => setIsOpen(true), 3200);
+        // Show banner only if user has never consented
+        const timer = setTimeout(() => setIsOpen(true), 2500);
         return () => clearTimeout(timer);
       } else {
         const parsed: CookiePreferences = JSON.parse(stored);
         setPrefs(parsed);
         applyGtmConsent(parsed);
+        setIsOpen(false);
       }
     } catch {
       setIsOpen(true);
     }
   }, []);
 
+  // Allow reopening preferences from Footer text link without any floating cookie icon
+  useEffect(() => {
+    const handleOpenSettings = () => {
+      setShowPreferences(true);
+      setIsOpen(true);
+    };
+    window.addEventListener('bibi-open-cookie-settings', handleOpenSettings);
+    return () => window.removeEventListener('bibi-open-cookie-settings', handleOpenSettings);
+  }, []);
+
   const applyGtmConsent = (preferences: CookiePreferences) => {
     if (typeof window !== 'undefined') {
-      const win = window as unknown as { dataLayer: Record<string, unknown>[] };
+      const win = window as unknown as {
+        dataLayer: Record<string, unknown>[];
+        gtag?: (...args: unknown[]) => void;
+      };
       win.dataLayer = win.dataLayer || [];
+      if (typeof win.gtag === 'function') {
+        win.gtag('consent', 'update', {
+          analytics_storage: preferences.analytics ? 'granted' : 'denied',
+          ad_storage: preferences.marketing ? 'granted' : 'denied',
+          ad_user_data: preferences.marketing ? 'granted' : 'denied',
+          ad_personalization: preferences.marketing ? 'granted' : 'denied',
+          functionality_storage: preferences.preferences ? 'granted' : 'denied',
+        });
+      }
       win.dataLayer.push({
         event: 'cookie_consent_update',
         consent_analytics: preferences.analytics,
@@ -105,27 +128,7 @@ export default function CookieConsent() {
 
   return (
     <>
-      {/* Floating Widget Trigger to reopen consent if already saved */}
-      {!isOpen && (
-        <motion.button
-          initial={{ opacity: 0, scale: 0.8 }}
-          animate={{ opacity: 1, scale: 1 }}
-          whileHover={{ scale: 1.08 }}
-          whileTap={{ scale: 0.95 }}
-          onClick={() => {
-            setShowPreferences(true);
-            setIsOpen(true);
-          }}
-          className="fixed bottom-4 left-4 z-40 bg-white/95 hover:bg-white text-slate-700 p-2.5 rounded-full shadow-md border border-slate-200/80 backdrop-blur-md flex items-center justify-center gap-2 group transition-all"
-          title="การตั้งค่าคุกกี้และความเป็นส่วนตัว"
-          aria-label="การตั้งค่าคุกกี้"
-        >
-          <FontAwesomeIcon icon={faCookieBite} className="w-4 h-4 text-slate-600 group-hover:rotate-12 transition-transform" />
-          <span className="text-xs font-medium text-slate-700 hidden sm:inline-block pr-1">ตั้งค่าคุกกี้</span>
-        </motion.button>
-      )}
-
-      {/* Floating Banner (Bottom-Right) */}
+      {/* Floating Banner (Bottom-Right) — shown only when user has not consented yet */}
       <AnimatePresence>
         {isOpen && !showPreferences && (
           <motion.div
