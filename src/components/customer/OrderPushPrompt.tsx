@@ -98,6 +98,7 @@ export default function OrderPushPrompt({ orderNumber }: OrderPushPromptProps) {
       .register('/sw.js')
       .then((reg) => {
         swRegRef.current = reg;
+        reg.update().catch(() => {});
       })
       .catch(() => {});
 
@@ -121,8 +122,12 @@ export default function OrderPushPrompt({ orderNumber }: OrderPushPromptProps) {
         throw new Error('เบราว์เซอร์ในแอป (IG/LINE) ไม่รองรับแจ้งเตือน กรุณาเปิดผ่าน Chrome หรือ Safari ค่ะ');
       }
 
-      // 1. Request permission immediately on user gesture
-      const permission = await Notification.requestPermission();
+      // 1. Request permission immediately on user gesture (with timeout guard)
+      const permission = await withTimeout(
+        Notification.requestPermission(),
+        10000,
+        'หน้าต่างขอสิทธิ์แจ้งเตือนไม่ตอบสนอง กรุณาตรวจสอบการตั้งค่าเบราว์เซอร์'
+      );
       if (permission !== 'granted') {
         setErrorMsg('กรุณาอนุญาตการแจ้งเตือนในการตั้งค่าเบราว์เซอร์เพื่อรับอัปเดตสถานะ');
         setIsLoading(false);
@@ -134,8 +139,8 @@ export default function OrderPushPrompt({ orderNumber }: OrderPushPromptProps) {
         (async () => {
           const existing =
             swRegRef.current ||
-            (await navigator.serviceWorker.getRegistration('/')) ||
-            (await navigator.serviceWorker.register('/sw.js'));
+            (await withTimeout(navigator.serviceWorker.getRegistration('/'), 3000, 'Service Worker timeout')) ||
+            (await withTimeout(navigator.serviceWorker.register('/sw.js'), 4000, 'Service Worker register timeout'));
           swRegRef.current = existing;
           return waitForActiveWorker(existing, 4000);
         })(),
@@ -159,15 +164,19 @@ export default function OrderPushPrompt({ orderNumber }: OrderPushPromptProps) {
       }
 
       // 3. Subscribe to PushManager with timeout guard
-      let subscription = await reg.pushManager.getSubscription();
+      let subscription = await withTimeout(
+        reg.pushManager.getSubscription(),
+        3000,
+        'ไม่สามารถตรวจสอบสถานะแจ้งเตือนได้'
+      );
       if (!subscription) {
         subscription = await withTimeout(
           reg.pushManager.subscribe({
             userVisibleOnly: true,
             applicationServerKey: urlBase64ToUint8Array(publicKey),
           }),
-          8000,
-          'การเชื่อมต่อ Push ใช้เวลานานเกินไป กรุณาเปิดผ่าน Chrome หรือ Safari แล้วลองใหม่ค่ะ'
+          6000,
+          'อุปกรณ์นี้หรือเครือข่ายกำลังบล็อกบริการ Push กรุณาลองผ่าน Chrome หรือ Wi-Fi/5G ค่ะ'
         );
       }
 

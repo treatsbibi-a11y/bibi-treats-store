@@ -1,7 +1,6 @@
 // Bibi's Treats Service Worker for Instant PWA Launch & Web Push Notifications
-const CACHE_NAME = 'bibi-treats-cache-v6';
+const CACHE_NAME = 'bibi-treats-cache-v7';
 const STATIC_ASSETS = [
-  '/',
   '/manifest.json',
   '/icons/bibi-ultra-192-v5.png',
   '/icons/bibi-ultra-512-v5.png',
@@ -21,16 +20,40 @@ self.addEventListener('activate', (event) => {
       return Promise.all(
         keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
       );
-    })
+    }).then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.method === 'GET' && !event.request.url.includes('/api/')) {
+  if (event.request.method !== 'GET' || event.request.url.includes('/api/')) {
+    return;
+  }
+
+  // Always use Network-First for HTML navigations so new deployments apply immediately
+  const isNavigation =
+    event.request.mode === 'navigate' ||
+    (event.request.headers.get('accept') || '').includes('text/html');
+
+  if (isNavigation) {
     event.respondWith(
-      caches.match(event.request).then((cachedResponse) => {
-        const fetchPromise = fetch(event.request).then((networkResponse) => {
+      fetch(event.request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const clone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return networkResponse;
+        })
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
+  // Static assets (icons, hashed JS/CSS): Stale-While-Revalidate
+  event.respondWith(
+    caches.match(event.request).then((cachedResponse) => {
+      const fetchPromise = fetch(event.request)
+        .then((networkResponse) => {
           if (networkResponse && networkResponse.status === 200) {
             const responseClone = networkResponse.clone();
             caches.open(CACHE_NAME).then((cache) => {
@@ -38,12 +61,12 @@ self.addEventListener('fetch', (event) => {
             });
           }
           return networkResponse;
-        }).catch(() => cachedResponse);
+        })
+        .catch(() => cachedResponse);
 
-        return cachedResponse || fetchPromise;
-      })
-    );
-  }
+      return cachedResponse || fetchPromise;
+    })
+  );
 });
 
 // Web Push Notification Handler (Customer Order Updates)
