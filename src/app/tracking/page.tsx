@@ -17,6 +17,7 @@ import { OrderDetail } from '@/types';
 import { Button } from '@/components/ui/Button';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import PaymentSlipSection from '@/components/customer/PaymentSlipSection';
+import OrderPushPrompt from '@/components/customer/OrderPushPrompt';
 import { useSmartPolling } from '@/hooks/useSmartPolling';
 
 const STEPS: { status: string; label: string; desc: string }[] = [
@@ -260,6 +261,7 @@ export default function TrackingPage() {
             )}
 
             {/* Status Stepper Card */}
+            <OrderPushPrompt orderNumber={order.orderNumber} />
             <Card className="overflow-hidden rounded-3xl border-sky-200/80 shadow-sm">
               <CardHeader className="bg-sky-50/70 border-b border-sky-100 flex flex-wrap justify-between items-center gap-3 py-4 px-6">
                 <div className="flex items-center gap-3">

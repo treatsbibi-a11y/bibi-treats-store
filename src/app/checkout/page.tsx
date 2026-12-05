@@ -25,6 +25,7 @@ import { convertImageToWebP } from '@/lib/image-utils';
 import { Button } from '@/components/ui/Button';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
 import PaymentSlipSection from '@/components/customer/PaymentSlipSection';
+import OrderPushPrompt from '@/components/customer/OrderPushPrompt';
 import { Turnstile } from '@marsidev/react-turnstile';
 import { trackBeginCheckout, trackPurchase } from '@/lib/analytics';
 
@@ -377,6 +378,8 @@ function CheckoutContent() {
                   onOrderUpdated={applyLatestOrder}
                   onRefresh={fetchActiveOrder}
                 />
+
+                <OrderPushPrompt orderNumber={activeOrder.orderNumber} />
 
                 {/* View Receipt Button once confirmed / paid */}
                 {canViewReceipt && (

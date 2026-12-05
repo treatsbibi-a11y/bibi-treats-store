@@ -11,6 +11,7 @@ import { OrderDetail, StoreSettingsData } from '@/types';
 import { useSmartPolling } from '@/hooks/useSmartPolling';
 import { Button } from '@/components/ui/Button';
 import PaymentSlipSection from '@/components/customer/PaymentSlipSection';
+import OrderPushPrompt from '@/components/customer/OrderPushPrompt';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
   faCopy,
@@ -283,11 +284,14 @@ export default function OrderSuccessPage() {
 
         {/* Payment & Slip Section */}
         {order && (
-          <PaymentSlipSection
-            order={order}
-            onOrderUpdated={applyLatestOrder}
-            onRefresh={refreshOrder}
-          />
+          <>
+            <PaymentSlipSection
+              order={order}
+              onOrderUpdated={applyLatestOrder}
+              onRefresh={refreshOrder}
+            />
+            <OrderPushPrompt orderNumber={order.orderNumber} />
+          </>
         )}
 
         {/* Boutique Digital Receipt */}

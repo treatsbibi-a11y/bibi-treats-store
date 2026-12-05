@@ -6,6 +6,7 @@ import { createD1Order, getD1Orders, CloudflareD1Binding } from '@/lib/d1';
 import { resolveD1Binding } from '@/lib/d1-remote';
 import { getRequestContext } from '@cloudflare/next-on-pages';
 import { notifyNewOrderToLine } from '@/lib/line';
+import { notifyAdminsWebPush } from '@/lib/web-push';
 import { getAdminSession } from '@/lib/auth';
 import { grantOrderAccess } from '@/lib/order-token';
 import { getClientIp, checkRateLimit } from '@/lib/rate-limit';
@@ -181,7 +182,19 @@ export async function POST(req: NextRequest) {
         d1Binding,
       });
 
-      await notifyNewOrderToLine(createdOrder, runtimeEnv);
+      await Promise.allSettled([
+        notifyNewOrderToLine(createdOrder, runtimeEnv),
+        notifyAdminsWebPush(
+          d1Binding,
+          {
+            title: `มีคำสั่งซื้อใหม่ #${createdOrder.orderNumber}`,
+            body: `${createdOrder.customer?.name || 'ลูกค้า'} · ยอดสุทธิ ฿${createdOrder.total} (${createdOrder.paymentMethod === 'COD' ? 'เก็บเงินปลายทาง' : 'โอนเงิน'})`,
+            url: `/orders?search=${encodeURIComponent(createdOrder.orderNumber)}`,
+            tag: `order-new-${createdOrder.orderNumber}`,
+          },
+          runtimeEnv
+        ),
+      ]);
       const res = NextResponse.json(createdOrder, { status: 201 });
       return await grantOrderAccess(req, res, [createdOrder.id, createdOrder.orderNumber]);
     }

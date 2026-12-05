@@ -1,5 +1,5 @@
-// Bibi's Treats High-Performance Service Worker for Instant PWA Launch
-const CACHE_NAME = 'bibi-treats-cache-v5';
+// Bibi's Treats Service Worker for Instant PWA Launch & Web Push Notifications
+const CACHE_NAME = 'bibi-treats-cache-v6';
 const STATIC_ASSETS = [
   '/',
   '/manifest.json',
@@ -30,8 +30,7 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.method === 'GET') {
-    // Stale-while-revalidate for super-fast instant launch
+  if (event.request.method === 'GET' && !event.request.url.includes('/api/')) {
     event.respondWith(
       caches.match(event.request).then((cachedResponse) => {
         const fetchPromise = fetch(event.request).then((networkResponse) => {
@@ -48,4 +47,55 @@ self.addEventListener('fetch', (event) => {
       })
     );
   }
+});
+
+// Web Push Notification Handler (Customer Order Updates)
+self.addEventListener('push', (event) => {
+  if (!event.data) return;
+
+  let data = {
+    title: "Bibi's Treats",
+    body: 'สถานะคำสั่งซื้อของคุณมีการอัปเดต',
+    icon: '/icons/bibi-ultra-192-v5.png',
+    badge: '/icons/bibi-ultra-192-v5.png',
+    url: '/tracking',
+    tag: 'bibi-order-update',
+  };
+
+  try {
+    const parsed = event.data.json();
+    data = { ...data, ...parsed };
+  } catch {
+    data.body = event.data.text();
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(data.title, {
+      body: data.body,
+      icon: data.icon || '/icons/bibi-ultra-192-v5.png',
+      badge: data.badge || '/icons/bibi-ultra-192-v5.png',
+      tag: data.tag || 'bibi-order-update',
+      renotify: true,
+      data: { url: data.url || '/tracking' },
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/tracking';
+
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ('focus' in client) {
+          client.navigate(targetUrl);
+          return client.focus();
+        }
+      }
+      if (clients.openWindow) {
+        return clients.openWindow(targetUrl);
+      }
+    })
+  );
 });

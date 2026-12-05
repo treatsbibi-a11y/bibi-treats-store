@@ -5,6 +5,7 @@ import { getD1OrderDetail, CloudflareD1Binding } from '@/lib/d1';
 import { resolveD1Binding } from '@/lib/d1-remote';
 import { getRequestContext } from '@cloudflare/next-on-pages';
 import { notifySlipUploadedToLine } from '@/lib/line';
+import { notifyAdminsWebPush } from '@/lib/web-push';
 import { getAdminSession } from '@/lib/auth';
 import { hasOrderAccess } from '@/lib/order-token';
 
@@ -307,7 +308,19 @@ async function handleUpdateOrder(req: NextRequest, id: string) {
 
       const updated = await getD1OrderDetail(existingOrder.id, d1Binding);
       if (updated && hasSlipSubmission) {
-        await notifySlipUploadedToLine(updated, runtimeEnv);
+        await Promise.allSettled([
+          notifySlipUploadedToLine(updated, runtimeEnv),
+          notifyAdminsWebPush(
+            d1Binding,
+            {
+              title: `ลูกค้าอัปโหลดสลิป #${updated.orderNumber}`,
+              body: `${updated.customer?.name || 'ลูกค้า'} · รอตรวจสอบสลิปยอด ฿${updated.total}`,
+              url: `/orders?search=${encodeURIComponent(updated.orderNumber)}`,
+              tag: `order-slip-${updated.orderNumber}`,
+            },
+            runtimeEnv
+          ),
+        ]);
       }
       return NextResponse.json(updated);
     }
