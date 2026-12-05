@@ -9,13 +9,10 @@ const STATIC_ASSETS = [
   '/icons/apple-touch-icon-v5.png'
 ];
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(STATIC_ASSETS).catch(() => {});
-    })
-  );
+self.addEventListener('install', () => {
+  // Activate immediately so Web Push subscription never waits on asset precaching
   self.skipWaiting();
+  caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS)).catch(() => {});
 });
 
 self.addEventListener('activate', (event) => {

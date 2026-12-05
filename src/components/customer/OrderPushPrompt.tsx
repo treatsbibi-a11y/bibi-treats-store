@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faBell, faCheckCircle, faSpinner } from '@fortawesome/free-solid-svg-icons';
 
@@ -21,14 +21,62 @@ function urlBase64ToUint8Array(base64String: string) {
   return outputArray;
 }
 
+function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(message)), ms);
+    promise
+      .then((val) => {
+        clearTimeout(timer);
+        resolve(val);
+      })
+      .catch((err) => {
+        clearTimeout(timer);
+        reject(err);
+      });
+  });
+}
+
+async function waitForActiveWorker(reg: ServiceWorkerRegistration, timeoutMs = 4000): Promise<ServiceWorkerRegistration> {
+  if (reg.active) return reg;
+  const worker = reg.installing || reg.waiting;
+  if (!worker) return reg;
+
+  await withTimeout(
+    new Promise<void>((resolve) => {
+      if (worker.state === 'activated') {
+        resolve();
+        return;
+      }
+      const onChange = () => {
+        if (worker.state === 'activated' || reg.active) {
+          worker.removeEventListener('statechange', onChange);
+          resolve();
+        }
+      };
+      worker.addEventListener('statechange', onChange);
+    }),
+    timeoutMs,
+    'Service Worker ใช้เวลาเปิดนานเกินไป กรุณาลองใหม่อีกครั้ง'
+  );
+  return reg;
+}
+
 export default function OrderPushPrompt({ orderNumber }: OrderPushPromptProps) {
   const [supported, setSupported] = useState(false);
+  const [isInAppBrowser, setIsInAppBrowser] = useState(false);
   const [isSubscribed, setIsSubscribed] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const swRegRef = useRef<ServiceWorkerRegistration | null>(null);
+  const publicKeyRef = useRef<string>(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || '');
+
   useEffect(() => {
     if (typeof window === 'undefined' || !orderNumber) return;
+
+    const ua = navigator.userAgent || '';
+    const inApp = /FBAN|FBAV|Instagram|Line\/|MicroMessenger/i.test(ua);
+    setIsInAppBrowser(inApp);
 
     const isPushSupported =
       'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
@@ -44,6 +92,23 @@ export default function OrderPushPrompt({ orderNumber }: OrderPushPromptProps) {
     } catch {
       // Ignore storage errors
     }
+
+    // Pre-warm Service Worker & VAPID public key on mount for instant tap response (<0.5s)
+    navigator.serviceWorker
+      .register('/sw.js')
+      .then((reg) => {
+        swRegRef.current = reg;
+      })
+      .catch(() => {});
+
+    if (!publicKeyRef.current) {
+      fetch('/api/push/subscribe')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data?.publicKey) publicKeyRef.current = data.publicKey;
+        })
+        .catch(() => {});
+    }
   }, [orderNumber]);
 
   const handleEnablePush = async () => {
@@ -52,6 +117,11 @@ export default function OrderPushPrompt({ orderNumber }: OrderPushPromptProps) {
     setErrorMsg(null);
 
     try {
+      if (isInAppBrowser) {
+        throw new Error('เบราว์เซอร์ในแอป (IG/LINE) ไม่รองรับแจ้งเตือน กรุณาเปิดผ่าน Chrome หรือ Safari ค่ะ');
+      }
+
+      // 1. Request permission immediately on user gesture
       const permission = await Notification.requestPermission();
       if (permission !== 'granted') {
         setErrorMsg('กรุณาอนุญาตการแจ้งเตือนในการตั้งค่าเบราว์เซอร์เพื่อรับอัปเดตสถานะ');
@@ -59,38 +129,61 @@ export default function OrderPushPrompt({ orderNumber }: OrderPushPromptProps) {
         return;
       }
 
-      const registration = await navigator.serviceWorker.register('/sw.js');
-      await navigator.serviceWorker.ready;
-
-      let publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || '';
-      if (!publicKey) {
-        const keyRes = await fetch('/api/push/subscribe');
-        if (keyRes.ok) {
-          const keyData = await keyRes.json();
-          publicKey = keyData.publicKey || '';
-        }
-      }
+      // 2. Get or register Service Worker + fetch VAPID key in parallel
+      const [reg, publicKey] = await Promise.all([
+        (async () => {
+          const existing =
+            swRegRef.current ||
+            (await navigator.serviceWorker.getRegistration('/')) ||
+            (await navigator.serviceWorker.register('/sw.js'));
+          swRegRef.current = existing;
+          return waitForActiveWorker(existing, 4000);
+        })(),
+        (async () => {
+          if (publicKeyRef.current) return publicKeyRef.current;
+          const keyRes = await withTimeout(
+            fetch('/api/push/subscribe'),
+            5000,
+            'เชื่อมต่อเซิร์ฟเวอร์ล่าช้า กรุณาลองใหม่'
+          );
+          if (keyRes.ok) {
+            const keyData = await keyRes.json();
+            publicKeyRef.current = keyData.publicKey || '';
+          }
+          return publicKeyRef.current;
+        })(),
+      ]);
 
       if (!publicKey) {
         throw new Error('ระบบแจ้งเตือนยังไม่พร้อมใช้งานชั่วคราว');
       }
 
-      let subscription = await registration.pushManager.getSubscription();
+      // 3. Subscribe to PushManager with timeout guard
+      let subscription = await reg.pushManager.getSubscription();
       if (!subscription) {
-        subscription = await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: urlBase64ToUint8Array(publicKey),
-        });
+        subscription = await withTimeout(
+          reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(publicKey),
+          }),
+          8000,
+          'การเชื่อมต่อ Push ใช้เวลานานเกินไป กรุณาเปิดผ่าน Chrome หรือ Safari แล้วลองใหม่ค่ะ'
+        );
       }
 
-      const res = await fetch('/api/push/subscribe', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          subscription: subscription.toJSON(),
-          orderNumber,
+      // 4. Save subscription tied to this specific order
+      const res = await withTimeout(
+        fetch('/api/push/subscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            subscription: subscription.toJSON(),
+            orderNumber,
+          }),
         }),
-      });
+        6000,
+        'บันทึกข้อมูลล่าช้า กรุณาลองใหม่อีกครั้ง'
+      );
 
       if (!res.ok) {
         throw new Error('ไม่สามารถบันทึกการรับแจ้งเตือนได้');
